@@ -124,8 +124,25 @@ Measured using fresh isolated Python subprocesses (3 repeats per configuration),
 
 ---
 
-## 4. Residual Risks & Next Priorities (P1/P2 — Not Started)
+## 4. P1 & P2 Extended Research Results (`T08–T12` Executed Across 5 Isolated Kaggle Accounts)
 
-- **Blocked Real-Data Tracks:** Supplying authorized `train.parquet` via `HF_DATA_DIR` unlocks retrospective `KAGGLE_TRAIN_ONLY` dev diagnostics (`E02_KAGGLE`); opting into `--accept-license` unlocks live UCI Beijing PM2.5 multi-site benchmarking (`T09`).
-- **P1 Deferred Scope (`T08`–`T10`):** Native missing vs median ablation, recency-weighted / rolling windows under drift, horizon-specialized models, CatBoost/XGBoost comparisons, grouped block-bootstrap CIs, and 1.45M-row profiling on a higher-RAM host.
-- **P2 Deferred Scope (`T11`–`T13`):** Chronological quantile calibration / adaptive intervals and genuine sequence neural baseline (TCN/PatchTST) strictly on known-time datasets.
+Following completion of P0 (`T00–T07`) locally on CPU, P1 and P2 experiments were executed in parallel across 5 separate Kaggle accounts (excluding `account_vi`), strictly preserving namespace separation (`SYNTHETIC_LAB` vs `PUBLIC_FORECAST`, zero cross-namespace reuse, zero Kaggle `test` access).
+
+| Task / Exp | Namespace | Kaggle Hardware & Kernel | Key Measured Result | Detailed Report & Artifact Digest |
+|---|---|---|---|---|
+| `T08` (`E03–E07, E09`) | `SYNTHETIC_LAB` | CPU 30 GB (`nguyenky2k6/forecast-v2-k2-chronoshift-t08-ablations`) | **8 scenarios × 3 seeds × 14 variants (336 lockbox evals):** Confirmed `RQ3` — `lgbm_recency_hl25` (`+0.139`) & `rolling_50` (`+0.121`) beat expanding `lgbm_median` (`+0.116`) on `GRADUAL_DRIFT`, but degrade `STATIONARY` (`+0.032 -> -0.059`) and `RECURRING` (`+0.024 -> -0.107`). Dropping metadata (`E05`) hurt 7/8 scenarios. | [ABLATION_REPORT.md](ABLATION_REPORT.md) (`b8bad1910fcc5464`) |
+| `T09` (`E08`: Beijing PM2.5) | `PUBLIC_FORECAST` | CPU 30 GB (`namle90/forecast-v2-k3-public-beijing-pm25-t09`) | **All 12 stations, `410,604` lockbox rows (2016–2017, CC BY 4.0):** `catboost_mae` (`MAE=27.09`, `MASE=0.4620`) & `lgbm_mae` (`27.28`, `0.4653`) beat `xgboost` (`28.27`, best RMSE `48.22`), `naive_last_known` (`30.56`), `ridge` (`32.16`), and `naive_seasonal_24` (`57.61`). `40/40` oracle as-of checks passed. | [DATA_CARD_BEIJING.md](DATA_CARD_BEIJING.md) (`25dfc5b87642afcd`) |
+| `T09` (`E08`: Electricity) | `PUBLIC_FORECAST` | CPU 30 GB (`khiemvn/forecast-v2-k1b-public-electricity-t09`) | **50 train-eligible clients, `1,310,350` lockbox rows (full year 2014, CC BY 4.0):** `xgboost_hist` (`MAE=10.36 kW`, `RMSE=23.79`, `MASE24=0.7925`, `MASE168=0.8846`) & `lgbm_mae` (`10.39 kW`, `MASE168=0.8874`) beat `catboost` (`11.18`), `naive_seasonal_168` (`11.29`), `ridge` (`13.51`), and `naive_last_known` (`13.57`). | [DATA_CARD_ELECTRICITY.md](DATA_CARD_ELECTRICITY.md) (`adb07e62afa18123`) |
+| `T10` (`E11_1.45M` + PSI) | `SYNTHETIC_LAB` | CPU 30 GB (`trichh/forecast-v2-k4-t10-1p45m-and-t11-uncertainty` v2) | **`1,450,000` rows × `86` float32 features (3 fresh repeats, Linux `VmHWM`):** `streaming (batch=16384)` cuts Peak RSS from **`1,754.8 MB -> 389.8 MB` (-77.8% / 4.50×)** with **`0.0` max-abs error** (`21.09 s` vs `19.16 s`). `batch=65536`: `500.6 MB` (-71.5%). | [DRIFT_REPORT.md](DRIFT_REPORT.md) (`1f8931a1f274e83a`) |
+| `T11` (`E10` / `RQ5`) | `SYNTHETIC_LAB` | CPU 30 GB (`trichh/forecast-v2-k4-t10-1p45m-and-t11-uncertainty` v2) | **90% Quantile / Split-Conformal / Delayed-Feedback ACI:** Static split-conformal restores stationary coverage (`83.8% -> 90.3%`) but collapses to `74.2%` (`IS=30.06`) on `ABRUPT_DRIFT`; delayed-feedback ACI (`gamma=0.03`) recovers to **`85.7%`** and cuts Winkler Interval Score **-23.6%** (`30.06 -> 22.96`). | [UNCERTAINTY_REPORT.md](UNCERTAINTY_REPORT.md) (`1f8931a1f274e83a`) |
+| `T12` (`E12` T4 GPU) | `SYNTHETIC_LAB` | **NVIDIA Tesla T4** (`nguyenminhtric/forecast-v2-k5-t12-sequence-tcn-patchtst-gpu` v2) | **Honest Negative Result on Matched Valid-Window IDs (`L=48`, 2 seeds):** Regularized `LightGBM` (`+0.200` to `+0.202`) & `Ridge` (`+0.139` to `+0.205`) consistently outperform both `CausalDilatedTCN` (`+0.082` to `+0.171`, `54.5k` params) and `PatchTSTEncoder` (`-0.086` to `+0.050`, `79.7k` params; strictly negative block-bootstrap 95% CIs vs LGBM). | [SEQUENCE_MODEL_REPORT.md](SEQUENCE_MODEL_REPORT.md) (`9701530217cbe6b9`) |
+| `E02_KAGGLE` | `KAGGLE_TRAIN_ONLY` | `BLOCKED_RIGHTS` | Tested non-`account_vi` account (`account_khiem`) had not accepted `ts-forecasting` competition rules; `account_vi` excluded per user instruction. Never bypassed; zero `test` access. | [DATA_ACCESS.md](DATA_ACCESS.md) |
+
+---
+
+## 5. Residual Risks & Explicit Non-Claims
+
+- **Blocked Track:** `KAGGLE_TRAIN_ONLY` remains `BLOCKED_RIGHTS / BLOCKED_DATA` unless the owner supplies authorized local `train.parquet` via `HF_DATA_DIR` or runs `k1_kaggle_train_only.py` on an authorized account.
+- **No Domain Transfer Claim:** Public environmental/energy results (`Beijing PM2.5`, `UCI Electricity`) and synthetic `ChronoShiftBench` results do not establish financial market alpha or improve upon Team TIU's historical private leaderboard score (`0.1748`).
+- **Inference-Only Streaming:** Bounded Parquet streaming applies to inference; training remains in-memory on eligible fold partitions.
+

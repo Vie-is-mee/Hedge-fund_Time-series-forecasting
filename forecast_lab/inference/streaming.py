@@ -451,17 +451,34 @@ def generate_streaming_scale_workload(
     }
 
 
+def _read_linux_vmhwm_bytes(pid: int | None = None) -> int:
+    """Read Linux /proc/<pid>/status VmHWM (reset cleanly on execve, unlike fork-inherited ru_maxrss)."""
+    if not sys.platform.startswith("linux"):
+        return 0
+    proc_path = Path(f"/proc/{'self' if pid is None else pid}/status")
+    try:
+        for line in proc_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmHWM:"):
+                parts = line.split()
+                if len(parts) >= 2:
+                    return int(parts[1]) * 1024
+    except OSError:
+        return 0
+    return 0
+
+
 def _current_process_peak_rss_mb() -> float:
-    """Return true OS high-water mark RSS in MiB (Windows peak_wset or Linux/macOS ru_maxrss / rss)."""
+    """Return true OS high-water mark RSS in MiB (Windows peak_wset, Linux VmHWM, macOS ru_maxrss)."""
     mi = psutil.Process(os.getpid()).memory_info()
     peak_bytes = int(getattr(mi, "peak_wset", 0) or 0)
     rss_bytes = int(mi.rss)
+    if sys.platform.startswith("linux"):
+        hwm_bytes = _read_linux_vmhwm_bytes(None)
+        return round(max(peak_bytes, rss_bytes, hwm_bytes) / (1024 * 1024), 2)
     try:
         import resource
 
-        ru = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        # Linux reports KiB, macOS reports bytes
-        ru_bytes = int(ru * 1024) if sys.platform.startswith("linux") else int(ru)
+        ru_bytes = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     except Exception:
         ru_bytes = 0
     return round(max(peak_bytes, rss_bytes, ru_bytes) / (1024 * 1024), 2)
@@ -476,7 +493,7 @@ def _run_monitored_subprocess(cmd: list[str], cwd: Path, env: dict[str, str], po
     while proc.poll() is None:
         try:
             mi = ps_proc.memory_info()
-            val = max(int(mi.rss), int(getattr(mi, "peak_wset", 0) or 0))
+            val = max(int(mi.rss), int(getattr(mi, "peak_wset", 0) or 0), _read_linux_vmhwm_bytes(proc.pid))
             if val > peak_rss_bytes:
                 peak_rss_bytes = val
         except (psutil.Error, OSError):
@@ -564,11 +581,11 @@ def benchmark_inference_parity_and_rss(
         if rep > 0:
             out_p.unlink(missing_ok=True)
 
-    # 2. Streaming runs across requested batch sizes + exact parity check vs ref_pred_path
+    # 2. Streaming runs across requested batch sizes (keep rep0 output for post-loop parity check so parent stays lean!)
     streaming_results: dict[str, Any] = {}
+    rep0_outputs: dict[int, Path] = {}
     for bs in batch_sizes:
         bs_runs: list[dict[str, Any]] = []
-        parity_info: dict[str, Any] | None = None
         for rep in range(repeats):
             out_p = out_path / f"streaming_bs{bs}_rep{rep}.parquet"
             res, peak_mb = _run_monitored_subprocess(
@@ -578,17 +595,22 @@ def benchmark_inference_parity_and_rss(
             )
             res["peak_rss_mb"] = peak_mb
             res["repeat"] = rep
-            if rep == 0:
-                parity_info = verify_prediction_parity_by_id(
-                    ref_pred_path, out_p, atol=parity_atol, rtol=parity_rtol
-                )
             bs_runs.append(res)
-            out_p.unlink(missing_ok=True)
+            if rep == 0:
+                rep0_outputs[bs] = out_p
+            else:
+                out_p.unlink(missing_ok=True)
 
         summary = _summarize(bs_runs)
         summary["batch_size"] = bs
-        summary["parity"] = parity_info
         streaming_results[f"batch_{bs}"] = summary
+
+    # 3. Run exact ID parity verification AFTER all timed RSS subprocesses finish!
+    for bs, out_p in rep0_outputs.items():
+        streaming_results[f"batch_{bs}"]["parity"] = verify_prediction_parity_by_id(
+            ref_pred_path, out_p, atol=parity_atol, rtol=parity_rtol
+        )
+        out_p.unlink(missing_ok=True)
 
     # Clean up large ref prediction file after parity checks succeed
     ref_pred_path.unlink(missing_ok=True)

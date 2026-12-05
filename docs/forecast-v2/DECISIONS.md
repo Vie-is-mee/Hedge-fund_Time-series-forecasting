@@ -56,3 +56,13 @@ Every deviation from or refinement of `FORECAST_V2_TECHNICAL_SPEC.md` is grounde
   - `RT-03`: Guarded `_extract_cat_strings` against float `NaN` becoming literal string `"nan"` instead of `MISSING_CODE = 0`; used `NO_SOURCE_TIME_SENTINEL = int64.min` in `asof.py` so negative pre-epoch integer ticks never collide with `-1`.
   - `RT-04`: Added explicit lockbox ID disjointness assertion inside `run_legacy_diagnostic_dev_only` and allowlist re-validation inside `FoldPreprocessorArtifact.from_dict`.
 
+## D09 — Parallel 5-Account Kaggle P1/P2 Execution & RT-06 Linux `VmHWM` Fix
+- **Date:** 2026-12-05
+- **Context:** Owner authorized running parallel CPU/GPU experiments across available Kaggle accounts in `J:\.kaggle` strictly excluding `account_vi`.
+- **Evidence & Operational Findings:**
+  1. `account_khiem` had not accepted `ts-forecasting` competition rules (Kaggle rejected mounting `competition_sources: ["ts-forecasting"]`); kept `KAGGLE_TRAIN_ONLY` honestly `BLOCKED_RIGHTS` without bypassing rules, and assigned `account_khiem`'s free 30 GB CPU slot to UCI `ElectricityLoadDiagrams20112014` (`D-P2`, CC BY 4.0).
+  2. `K3` v1 (`beijing_pm25`) exposed a nested-zip bug in `public_beijing.py` (outer UCI archive contained metadata CSVs alongside inner `PRSA2017_Data_*.zip`, causing `if not csv_files:` to skip inner extraction). Fixed `public_beijing.py` to always safely extract nested `.zip` files and filter `PRSA_Data_*.csv` excluding `__MACOSX/`.
+  3. `K5` v1 (`account_triet_2`, T4 GPU) stayed `QUEUED` past 10 minutes; per `kaggle-queued-recovery` policy, re-pushed `v2` which immediately entered `RUNNING` and completed in `216.4 s` on `Tesla T4`.
+  4. **`RT-06` (Critical Linux RSS Measurement Bug Fixed):** On `K4` v1 (`1.45M` rows × 86f), `stream_batch_16384` measured `391.6 MB` on repeat 0, then `1,364.8 MB` on repeats 1–2 because parent `verify_prediction_parity_by_id` raised parent `mm->hiwater_rss`, which Linux `fork()` inherits into child `ru_maxrss` even across `execve()`. Patched `forecast_lab/inference/streaming.py` to read Linux `/proc/<pid>/status` **`VmHWM`** (reset cleanly on `execve`) and defer parity verification until after all timed RSS repeats, then re-ran `K4` v2 to confirm clean 3-repeat `VmHWM` `[389.8, 392.8, 386.4] MB` (-77.8% vs `full_matrix`'s `1,754.8 MB`).
+
+

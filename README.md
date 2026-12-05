@@ -138,17 +138,24 @@ This was a competition solution, not a production trading system. The repository
    - Cryptographically hashed (SHA-256) native artifacts (`model.txt`, `preprocessor.json`, `clip_policy.json`, `ridge_weights.npz`) with path-traversal protection.
    - True bounded-memory streaming via `pyarrow.parquet.ParquetFile.iter_batches`, incremental `ParquetWriter`, and on-disk SQLite (`PRIMARY KEY`) global unique-ID validation.
 
-### Verified P0 Results (CPU-Only `SYNTHETIC_LAB`, Intel i5-1135G7)
+### Verified P0–P2 Results (Local CPU + 5 Isolated Kaggle CPU / Tesla T4 GPU Tracks)
 
-- **Automated Test Suite:** 44/44 tests pass (`python -m pytest tests/forecast_v2 -v`), covering metrics vs independent scalar oracle, schema/rights guards, splits/purging, leakage negative controls, real CPU Ridge/LightGBM fits, and streaming inference parity.
-- **ChronoShiftBench Benchmarks (`docs/forecast-v2/BENCHMARK_REPORT.md`):**
-  - Across 4 multi-horizon research scenarios (`STATIONARY`, `ABRUPT_DRIFT`, `MISSING_OUTAGE`, `DELAYED_LABEL`; 12,897 locked final instances), regularized models (`lgbm` / `ridge`) beat `zero` and `mean` on every scenario (`raw_skill` up to `+0.2126` overall and `+0.5398` at `h1`), while dev-only legacy diagnostics confirmed `+0.026` to `+0.036` CV optimism from global dev preprocessing + outer-val early stopping.
-- **Streaming Parquet Benchmark (`E11`, 100,000 rows × 86 float32 features, 3 fresh subprocess repeats):**
-  - `full_matrix`: `328.16 MB` median Peak RSS, `49,612 rows/s`.
-  - `streaming (batch_4096)`: **`252.75 MB`** median Peak RSS (**-23.0%**), `34,408 rows/s`, **`0.0` max-abs error**.
-  - `streaming (batch_16384)`: **`284.54 MB`** median Peak RSS (**-13.3%**), **`99,590 rows/s`** (**2.01×**), **`0.0` max-abs error**.
-  - At 200,000 × 86 features on this 8 GB RAM host, `full_matrix` hit `MemoryError` while `streaming (batch_16384)` completed in `4.24 s` at `339.27 MB` Peak RSS.
-- **Explicit Blockers:** `KAGGLE_TRAIN_ONLY` is `BLOCKED_DATA` (no local authorized `train.parquet`); `PUBLIC_FORECAST` (`beijing_pm25`) live download is `NOT_RUN` (offline-first default; opt-in `--accept-license` CLI and offline fixture tests are implemented); GPU/CUDA is `BLOCKED_RESOURCE` (CPU-only host).
+- **Automated Test Suite:** 48/48 tests pass (`python -m pytest tests/forecast_v2 -v`), covering float64 metrics vs independent scalar oracle, schema/rights guards, group-time splits/purging, leakage negative controls, real CPU Ridge/LightGBM/CatBoost/XGBoost fits, delayed-feedback ACI causality, causal TCN/PatchTST windows, and streaming inference parity.
+- **ChronoShiftBench Ablations (`SYNTHETIC_LAB`, `T08`, 8 scenarios × 3 seeds × 14 variants = 336 lockbox evals):**
+  - Quantified `+0.026` to `+0.036` dev optimism from legacy global-dev preprocessing + outer-val early stopping (`E02_SYNTH_DIAGNOSTIC`).
+  - Confirmed `RQ3`: exponential recency weighting (`lgbm_recency_hl25`, `+0.139`) beats expanding `lgbm_median` (`+0.116`) under `GRADUAL_DRIFT`, while degrading `STATIONARY` (`+0.032 -> -0.059`) and `RECURRING` (`+0.024 -> -0.107`).
+- **Real-World Public Benchmarks (`PUBLIC_FORECAST`, `T09`, ~1.72M locked final rows total, CC BY 4.0):**
+  - **UCI Beijing PM2.5** (all 12 stations, `410,604` lockbox rows, 2016–2017): `catboost_mae` (`MAE 27.09`, `MASE 0.462`) and `lgbm_mae` (`27.28`, `0.465`) beat `xgboost_hist` (`28.27`), `naive_last_known` (`30.56`), `ridge` (`32.16`), and `naive_seasonal_24` (`57.61`).
+  - **UCI Electricity 2011–2014** (50 train-eligible clients, `1,310,350` lockbox rows, full year 2014, hourly mean kW): `xgboost_hist` (`MAE 10.36 kW`, `MASE24 0.793`, `MASE168 0.885`) and `lgbm_mae` (`10.39 kW`, `MASE168 0.887`) beat `catboost_mae` (`11.18`), `naive_seasonal_168` (`11.29`), and `ridge` (`13.51`).
+- **Full-Scale Streaming Parquet Inference (`SYNTHETIC_LAB`, `T10` / `E11`, 1,450,000 rows × 86 float32 features, 3 fresh Linux subprocess repeats, kernel `VmHWM`):**
+  - `full_matrix`: **`1,754.8 MB`** median Peak RSS, `19.16 s` (`75,668 rows/s`).
+  - `streaming (batch_16384)`: **`389.8 MB`** median Peak RSS (**-77.8% / 4.50× lower RAM**), `21.09 s` (`68,741 rows/s`), **`0.0` max-abs error**.
+  - `streaming (batch_65536)`: **`500.6 MB`** median Peak RSS (**-71.5%**), `20.62 s` (`70,323 rows/s`), **`0.0` max-abs error**.
+  - On an 8 GB Windows laptop at 200k × 86f, `full_matrix` hit `MemoryError` while `streaming (batch_16384)` finished cleanly at `339.3 MB` Peak RSS.
+- **Chronological Uncertainty (`T11`) & Tesla T4 GPU Sequence Baselines (`T12`):**
+  - Delayed-feedback ACI (`gamma=0.03`) recovers 90% interval coverage under `ABRUPT_DRIFT` from `74.2%` (raw/static conformal) to **`85.7%`** (-23.6% Winkler Interval Score).
+  - On Tesla T4 GPU over strictly causal `L=48` windows (exact matched IDs), regularized `LightGBM` (`+0.200` to `+0.202`) outperformed both `CausalDilatedTCN` (`+0.082` to `+0.171`) and `PatchTSTEncoder` (`-0.086` to `+0.050`) — documented honestly as a negative deep-sequence result.
+- **Explicit Blocker:** `KAGGLE_TRAIN_ONLY` remains `BLOCKED_RIGHTS / BLOCKED_DATA` (no local `train.parquet`; tested non-excluded Kaggle account lacked `ts-forecasting` rules acceptance; zero `test` access or submission generation).
 
 ### Forecast V2 Quickstart (Offline CPU Synthetic, Zero Network)
 
@@ -171,4 +178,4 @@ python -m forecast_lab benchmark-inference --candidate runs/forecast-v2/syntheti
 python -m forecast_lab report --run runs/forecast-v2/synthetic_lab/smoke_final --out runs/forecast-v2/synthetic_lab/smoke_report --perf runs/forecast-v2/synthetic_lab/smoke_perf/performance.json
 ```
 
-See [BENCHMARK_REPORT.md](docs/forecast-v2/BENCHMARK_REPORT.md), [AUDIT_REGISTER.md](docs/forecast-v2/AUDIT_REGISTER.md), [DATA_CARD_CHRONOSHIFT.md](docs/forecast-v2/DATA_CARD_CHRONOSHIFT.md), [MODEL_CARD_V2.md](docs/forecast-v2/MODEL_CARD_V2.md), and [CV_EVIDENCE.md](docs/forecast-v2/CV_EVIDENCE.md) for full documentation.
+See [BENCHMARK_REPORT.md](docs/forecast-v2/BENCHMARK_REPORT.md), [ABLATION_REPORT.md](docs/forecast-v2/ABLATION_REPORT.md), [DRIFT_REPORT.md](docs/forecast-v2/DRIFT_REPORT.md), [UNCERTAINTY_REPORT.md](docs/forecast-v2/UNCERTAINTY_REPORT.md), [SEQUENCE_MODEL_REPORT.md](docs/forecast-v2/SEQUENCE_MODEL_REPORT.md), [DATA_CARD_BEIJING.md](docs/forecast-v2/DATA_CARD_BEIJING.md), [DATA_CARD_ELECTRICITY.md](docs/forecast-v2/DATA_CARD_ELECTRICITY.md), [AUDIT_REGISTER.md](docs/forecast-v2/AUDIT_REGISTER.md), and [CV_EVIDENCE.md](docs/forecast-v2/CV_EVIDENCE.md) for full documentation.
