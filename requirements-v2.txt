@@ -1,0 +1,12 @@
+# Tested Python 3.11.8 environment pins for Forecast V2 (CPU-first core)
+# Legacy historical requirements.txt is preserved untouched.
+numpy==2.1.3
+pyarrow==26.0.1
+lightgbm==4.6.0
+scikit-learn==1.6.1
+scipy==1.15.3
+psutil==7.2.2
+PyYAML==6.0.4
+pytest==9.2.0
+matplotlib==3.10.3
+pandas==3.0.6

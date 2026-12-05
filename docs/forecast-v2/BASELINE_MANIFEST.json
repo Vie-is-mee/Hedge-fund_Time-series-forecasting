@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0",
+  "captured_utc": "2026-12-05T16:45:00Z",
+  "repository_url": "https://github.com/Vie-is-mee/Hedge-fund_Time-series-forecasting",
+  "baseline_branch": "main",
+  "working_branch": "research/temporal-ml-v2",
+  "baseline_commit": "d3f3618ac1bfd25f8678ecf331e120df3c2fcc00",
+  "baseline_tree": "5af6126f6f40da434babed187a3b7766051def6c",
+  "historical_competition_record": {
+    "competition": "Hedge fund - Time series forecasting (ts-forecasting)",
+    "team": "TIU",
+    "private_rank": 7,
+    "total_teams": 982,
+    "private_score": 0.1748,
+    "overview_url": "https://www.kaggle.com/competitions/ts-forecasting",
+    "leaderboard_url": "https://www.kaggle.com/competitions/ts-forecasting/leaderboard",
+    "rules_url": "https://www.kaggle.com/competitions/ts-forecasting/rules",
+    "data_url": "https://www.kaggle.com/competitions/ts-forecasting/data",
+    "note": "Historical team competition achievement preserved verbatim; V2 research artifacts do not claim improved leaderboard scores or personal sole credit."
+  },
+  "immutable_files": [
+    "notebooks/hedge_fund_top7_walk_forward.ipynb",
+    "src/train_predict.py",
+    "docs/technical_notes.md",
+    "requirements.txt"
+  ],
+  "tracked_files": [
+    {
+      "path": "README.md",
+      "git_blob_sha1": "eb825562949e93b833d17447ee97f8a3674c4c65",
+      "git_blob_bytes": 4286,
+      "working_tree_sha256": "857bc805af87d0746bf25d84781f8d1dcfbb2dd8bf993c6de1d7b2a8535177f9",
+      "working_tree_bytes": 4402,
+      "policy": "APPEND_V2_SECTION_ONLY"
+    },
+    {
+      "path": "docs/technical_notes.md",
+      "git_blob_sha1": "87edc0a899dbaa46c54d5d19c528e628b2987f56",
+      "git_blob_bytes": 2354,
+      "working_tree_sha256": "3b178a142c68b14bd0533345f22a649b836f3a3b7d9bd48b51b9e85cf907c7cc",
+      "working_tree_bytes": 2418,
+      "policy": "IMMUTABLE"
+    },
+    {
+      "path": "notebooks/hedge_fund_top7_walk_forward.ipynb",
+      "git_blob_sha1": "b15de1268f43e036b4662fcf2cdd5a49acac1a3d",
+      "git_blob_bytes": 29176,
+      "working_tree_sha256": "f7cce0df86b60341c5e5665076383217baef7594febb109387e42af2949efb36",
+      "working_tree_bytes": 29994,
+      "policy": "IMMUTABLE"
+    },
+    {
+      "path": "requirements.txt",
+      "git_blob_sha1": "2396b8f1b0c5a59d1a39c280e766c990b7759fa1",
+      "git_blob_bytes": 36,
+      "working_tree_sha256": "051dd414c281b10c834aaf4fbbe23e20a5c0327b81f6ac4ed5c86a798150334a",
+      "working_tree_bytes": 41,
+      "policy": "IMMUTABLE"
+    },
+    {
+      "path": "src/__pycache__/train_predict.cpython-313.pyc",
+      "git_blob_sha1": "df85da1a6e3d3a2b6836202479f4cb1dfd93fa2b",
+      "git_blob_bytes": 18241,
+      "working_tree_sha256": "c2388850960cabd27559cad97c656a300b0156857b34d5c5589b5910388290ac",
+      "working_tree_bytes": 18241,
+      "policy": "TRACKED_LEGACY_ARTIFACT_PRESERVED_IN_MANIFEST"
+    },
+    {
+      "path": "src/train_predict.py",
+      "git_blob_sha1": "81cf8b48ac067c7411c628540984aeadcc87e282",
+      "git_blob_bytes": 12418,
+      "working_tree_sha256": "d2aa936657d32f1154d59027a4d62b0d2d07e5b8c81e1130be62635d0b165542",
+      "working_tree_bytes": 12793,
+      "policy": "IMMUTABLE"
+    }
+  ],
+  "line_ending_note": "Working tree byte sizes include Windows CRLF checkout (core.autocrlf=true); verify immutability via both git diff against baseline_commit and working_tree_sha256."
+}

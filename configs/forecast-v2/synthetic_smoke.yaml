@@ -1,0 +1,92 @@
+schema_version: 2
+namespace: SYNTHETIC_LAB
+dataset_id: chronoshift_smoke_v1
+seed: 42
+data:
+  raw_dir: data_local/synthetic_lab/chronoshift_smoke
+  label_availability: known
+  observation_delay_ticks: 0
+  label_delay_ticks: 2
+  synthetic:
+    generator_version: chronoshift-v1
+    scenario: STATIONARY
+    seed: 101
+    groups: 6
+    ticks: 240
+    leads: [1, 3, 6, 12]
+    feature_count: 8
+    asof_lags: [1, 3, 6]
+    asof_roll_window: 6
+splits:
+  final_fraction: 0.15
+  dev_folds:
+    - [0.55, 0.70]
+    - [0.70, 0.85]
+    - [0.85, 1.00]
+  inner_val_fraction: 0.15
+  gap_groups: 0
+  cutoff: strict_before_val_origin
+  exposure_status: synthetic_same_author_locked
+features:
+  policy: public_asof
+  allowed_numeric:
+    - x0
+    - x1
+    - x2
+    - x3
+    - x4
+    - x5
+    - x6
+    - x7
+    - obs_v_current
+    - obs_v_lag_1
+    - obs_v_lag_3
+    - obs_v_lag_6
+    - obs_v_roll_mean_6
+    - obs_v_roll_std_6
+  categoricals:
+    - series_id
+    - category
+    - horizon_id
+  include_origin_numeric: false
+  imputation: fold_median
+  clip: fit_target_percentile_0p1_99p9_buffer10
+  add_missing_indicators: false
+models:
+  names: [zero, mean, ridge, lgbm]
+  ridge:
+    alpha: 1.0
+  lgbm:
+    num_leaves: 15
+    max_depth: 4
+    min_data_in_leaf: 20
+    learning_rate: 0.05
+    max_rounds: 150
+    patience: 20
+    max_bin: 63
+    lambda_l1: 1.0
+    lambda_l2: 1.0
+    feature_fraction: 0.80
+    bagging_fraction: 0.80
+    bagging_freq: 5
+  device: cpu
+  threads: 4
+selection:
+  primary_metric: raw_skill
+  tie_tolerance: 0.000001
+  trial_budget: 1
+inference:
+  batch_sizes: [4096, 16384]
+  parity_atol: 0.000001
+  parity_rtol: 0.00001
+  repeats: 3
+  workload_rows: 50000
+  workload_features: 86
+budget:
+  max_seconds: 600
+  max_rows: 100000
+  max_rss_mb: 2048
+rights:
+  license_id: MIT-compatible-project-authored
+  use_allowed: true
+  redistribution_allowed: true
