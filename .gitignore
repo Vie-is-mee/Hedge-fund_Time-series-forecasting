@@ -19,9 +19,9 @@ kaggle.json
 *.key
 
 # Local data and large run artifacts (never commit restricted/raw data or bulk runs)
-data/
-data_local/
-runs/
+/data/
+/data_local/
+/runs/
 *.parquet
 *.feather
 *.ckpt
