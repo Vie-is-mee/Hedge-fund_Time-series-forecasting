@@ -1,0 +1,70 @@
+name: Forecast V2 CPU CI
+
+on:
+  push:
+    branches:
+      - "main"
+      - "research/temporal-ml-v2"
+  pull_request:
+    branches:
+      - "main"
+
+jobs:
+  cpu-tests-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Forecast V2 core, dev, P1 tree, and CPU torch dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,p1]"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Run full 49-test Forecast V2 verification suite
+        run: |
+          python -m pytest tests/forecast_v2 -v
+
+      - name: Run CPU synthetic end-to-end smoke pipeline
+        run: |
+          python -m forecast_lab doctor --config configs/forecast-v2/synthetic_smoke.yaml
+          python -m forecast_lab generate --config configs/forecast-v2/synthetic_smoke.yaml --out data_local/synthetic_lab/ci_smoke
+          python -m forecast_lab validate --config configs/forecast-v2/synthetic_smoke.yaml --data-dir data_local/synthetic_lab/ci_smoke
+          python -m forecast_lab split --config configs/forecast-v2/synthetic_smoke.yaml --data-dir data_local/synthetic_lab/ci_smoke --out runs/forecast-v2/synthetic_lab/ci_split
+          python -m forecast_lab backtest --config configs/forecast-v2/synthetic_smoke.yaml --data-dir data_local/synthetic_lab/ci_smoke --models zero,mean,ridge,lgbm --split runs/forecast-v2/synthetic_lab/ci_split --out runs/forecast-v2/synthetic_lab/ci_dev --registry runs/forecast-v2/synthetic_lab/CI_RUN_REGISTRY.jsonl
+          python -m forecast_lab freeze --run runs/forecast-v2/synthetic_lab/ci_dev --out runs/forecast-v2/synthetic_lab/ci_frozen --registry runs/forecast-v2/synthetic_lab/CI_RUN_REGISTRY.jsonl
+          python -m forecast_lab evaluate-final --candidate runs/forecast-v2/synthetic_lab/ci_frozen --out runs/forecast-v2/synthetic_lab/ci_final --exposure-registry runs/forecast-v2/synthetic_lab/CI_EXPOSURE_REGISTRY.jsonl --registry runs/forecast-v2/synthetic_lab/CI_RUN_REGISTRY.jsonl
+          python -m forecast_lab report --run runs/forecast-v2/synthetic_lab/ci_final --out runs/forecast-v2/synthetic_lab/ci_report
+
+      - name: Verify immutable historical V1 baseline files untouched (git blob SHA-1)
+        run: |
+          python -c "
+          import json, subprocess
+          from pathlib import Path
+          m = json.loads(Path('docs/forecast-v2/BASELINE_MANIFEST.json').read_text(encoding='utf-8'))
+          checked = 0
+          for entry in m['tracked_files']:
+              if entry['policy'] != 'IMMUTABLE':
+                  continue
+              p = entry['path']
+              out = subprocess.check_output(['git', 'ls-tree', 'HEAD', p], text=True).strip()
+              assert out, f'Missing immutable tracked file: {p}'
+              blob_sha1 = out.split()[2]
+              assert blob_sha1 == entry['git_blob_sha1'], f'Immutable V1 file modified: {p} ({blob_sha1} != {entry[\"git_blob_sha1\"]})'
+              print(f'IMMUTABLE OK: {p} (git blob {blob_sha1[:12]})')
+              checked += 1
+          assert checked >= 4, f'Expected >=4 immutable files, got {checked}'
+          print(f'Verified {checked} immutable V1 baseline files intact.')
+          "

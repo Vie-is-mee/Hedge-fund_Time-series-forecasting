@@ -1,0 +1,37 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Environments & secrets
+.venv/
+venv/
+.env
+.env.*
+kaggle.json
+*.pem
+*.key
+
+# Local data and large run artifacts (never commit restricted/raw data or bulk runs)
+/data/
+/data_local/
+/runs/
+*.parquet
+*.feather
+*.ckpt
+*.pt
+*.pkl
+*.joblib
+submission*.csv
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

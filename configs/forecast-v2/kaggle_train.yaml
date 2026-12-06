@@ -1,0 +1,77 @@
+schema_version: 2
+namespace: KAGGLE_TRAIN_ONLY
+dataset_id: kaggle_ts_forecasting_train
+seed: 42
+data:
+  raw_dir: data_local/kaggle_train_only
+  label_availability: unknown
+  observation_delay_ticks: 0
+  label_delay_ticks: 0
+  kaggle:
+    train_path: data_local/kaggle_train_only/train.parquet
+    leads: null
+    allow_external_data: false
+    allow_submission: false
+    rights_confirmed: false
+    historical_exposure: retrospective_historically_exposed
+splits:
+  final_fraction: 0.15
+  dev_folds:
+    - [0.55, 0.70]
+    - [0.70, 0.85]
+    - [0.85, 1.00]
+  inner_val_fraction: 0.15
+  gap_groups: 0
+  cutoff: strict_before_val_origin
+  exposure_status: retrospective_historically_exposed
+features:
+  policy: row_local
+  allowed_numeric:
+    - feature_0
+  categoricals:
+    - code
+    - sub_code
+    - sub_category
+    - horizon
+  include_origin_numeric: true
+  imputation: fold_median
+  clip: fit_target_percentile_0p1_99p9_buffer10
+  add_missing_indicators: false
+models:
+  names: [zero, mean, ridge, lgbm]
+  ridge:
+    alpha: 1.0
+  lgbm:
+    num_leaves: 63
+    max_depth: 6
+    min_data_in_leaf: 500
+    learning_rate: 0.05
+    max_rounds: 3000
+    patience: 150
+    max_bin: 127
+    lambda_l1: 1.0
+    lambda_l2: 1.0
+    feature_fraction: 0.70
+    bagging_fraction: 0.80
+    bagging_freq: 5
+  device: cpu
+  threads: 4
+selection:
+  primary_metric: raw_skill
+  tie_tolerance: 0.000001
+  trial_budget: 1
+inference:
+  batch_sizes: [16384, 65536]
+  parity_atol: 0.000001
+  parity_rtol: 0.00001
+  repeats: 3
+budget:
+  max_seconds: 1800
+  max_rows: 1500000
+  max_rss_mb: 4096
+rights:
+  license_id: Kaggle-Competition-Rules-Train-Only
+  use_allowed: false
+  redistribution_allowed: false
+  allow_external_data: false
+  allow_submission: false

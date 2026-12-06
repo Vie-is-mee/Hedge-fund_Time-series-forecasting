@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forecast-lab"
+version = "2.0.0"
+description = "Leakage-Safe Temporal ML & Forecasting Research Lab (Forecast V2)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.1.0,<3.0.0",
+    "pyarrow>=18.0.0",
+    "lightgbm>=4.5.0",
+    "scikit-learn>=1.5.0",
+    "scipy>=1.14.0",
+    "psutil>=6.0.0",
+    "PyYAML>=6.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "matplotlib>=3.9.0",
+    "pandas>=2.2.0",
+]
+p1 = [
+    "catboost>=1.2.0",
+    "xgboost>=2.1.0",
+]
+
+[project.scripts]
+forecast-lab = "forecast_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["forecast_lab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/forecast_v2"]
+addopts = "-q"

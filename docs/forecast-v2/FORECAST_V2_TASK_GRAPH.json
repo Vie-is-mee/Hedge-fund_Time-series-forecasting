@@ -1,0 +1,438 @@
+{
+  "schema_version": "2.0",
+  "project": "Hedge-fund Time-series Forecasting V2",
+  "status": "PROPOSED_NOT_EXECUTED",
+  "scope": "Hedge-fund_Time-series-forecasting only; POSEIDON frozen and out of scope",
+  "execution_policy": {
+    "default_lane": "SYNTHETIC_LAB CPU",
+    "conditional_lanes": [
+      "KAGGLE_TRAIN_ONLY with rights, no test, unknown horizon offset",
+      "PUBLIC_FORECAST separately licensed"
+    ],
+    "never": [
+      "mix namespaces",
+      "Kaggle test access or submission",
+      "alter legacy files",
+      "push/merge/deploy without approval",
+      "invent scores",
+      "tune on final lockbox"
+    ],
+    "max_heavy_jobs": 1,
+    "resume": "exact hashes only",
+    "task_statuses": [
+      "PLANNED",
+      "RUNNING",
+      "PASS",
+      "PARTIAL",
+      "BLOCKED",
+      "FAIL",
+      "NOT_RUN"
+    ],
+    "optional_dependencies": "P1/P2 only if user resources; T13 reports selected optional tracks; blocked optional tracks are not successes"
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "task_ids": [
+        "T00",
+        "T01"
+      ],
+      "rule": "All required tasks pass for selected lane; conditional tracks explicitly blocked/not run; never claim optional track success."
+    },
+    {
+      "id": "G1",
+      "task_ids": [
+        "T02",
+        "T03",
+        "T04"
+      ],
+      "rule": "All required tasks pass for selected lane; conditional tracks explicitly blocked/not run; never claim optional track success."
+    },
+    {
+      "id": "G2",
+      "task_ids": [
+        "T05",
+        "T06"
+      ],
+      "rule": "All required tasks pass for selected lane; conditional tracks explicitly blocked/not run; never claim optional track success."
+    },
+    {
+      "id": "G3",
+      "task_ids": [
+        "T07"
+      ],
+      "rule": "All required tasks pass for selected lane; conditional tracks explicitly blocked/not run; never claim optional track success."
+    },
+    {
+      "id": "G4",
+      "task_ids": [
+        "T08",
+        "T09",
+        "T10"
+      ],
+      "rule": "All required tasks pass for selected lane; conditional tracks explicitly blocked/not run; never claim optional track success."
+    },
+    {
+      "id": "G5",
+      "task_ids": [
+        "T11",
+        "T12",
+        "T13"
+      ],
+      "rule": "All required tasks pass for selected lane; conditional tracks explicitly blocked/not run; never claim optional track success."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T00",
+      "priority": "P0",
+      "gate": "G0",
+      "title": "Audit and preserve legacy",
+      "depends_on": [],
+      "deliverables": [
+        "docs/forecast-v2/BASELINE_MANIFEST.json",
+        "docs/forecast-v2/AUDIT_REGISTER.md"
+      ],
+      "implementation_steps": [
+        "Verify actual commit, dirty tree and baseline hashes; read legacy notebook without executing.",
+        "Retain historical team score and official rule links; no Kaggle test access.",
+        "Record static vs reproduced findings; small reproducible leakage fixture."
+      ],
+      "acceptance_criteria": [
+        "Legacy notebook/script/notes unchanged; no unauthorized mutation.",
+        "At least two audit hypotheses tested or explicitly blocked."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "0-1"
+    },
+    {
+      "id": "T01",
+      "priority": "P0",
+      "gate": "G0",
+      "title": "Environment, data rights and pre-registration",
+      "depends_on": [
+        "T00"
+      ],
+      "deliverables": [
+        "docs/forecast-v2/ENVIRONMENT.md",
+        "docs/forecast-v2/DATA_ACCESS.md",
+        "docs/forecast-v2/EXPERIMENT_PLAN.md"
+      ],
+      "implementation_steps": [
+        "Probe CPU and installed dependencies, optional tiny GPU fit; budget thread/RAM/time.",
+        "Verify Kaggle TRAIN permission and label availability unknown; external tracks isolated.",
+        "Freeze primary metric, row eligibility, seeds, split protocol and exposure registry."
+      ],
+      "acceptance_criteria": [
+        "No unsupported CUDA or license claim.",
+        "CPU synthetic lane ready; K/public blockers explicit."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "0-2, 18"
+    },
+    {
+      "id": "T02",
+      "priority": "P0",
+      "gate": "G1",
+      "title": "Data contract, synthetic generator and independent oracle",
+      "depends_on": [
+        "T01"
+      ],
+      "deliverables": [
+        "forecast_lab/data/",
+        "forecast_lab/synthetic/",
+        "configs/forecast-v2/synthetic_smoke.yaml",
+        "tests/forecast_v2/fixtures/"
+      ],
+      "implementation_steps": [
+        "Implement namespace registry, role allowlist, schema validation, deterministic synthetic raw observations and gold labels.",
+        "Independent scalar time/eligibility oracle; tiny hand-calculated fixture.",
+        "Safe public dataset adapter stub and rights gate; do not download by default."
+      ],
+      "acceptance_criteria": [
+        "Synthetic generation repeat hash or logical equality in pinned env.",
+        "Reject duplicate IDs, forbidden fields and cross-namespace references.",
+        "Known label availability verified; K horizon codes never interpreted as lead steps."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "3-4, 9-10"
+    },
+    {
+      "id": "T03",
+      "priority": "P0",
+      "gate": "G1",
+      "title": "Group-time split and freeze protocol",
+      "depends_on": [
+        "T02"
+      ],
+      "deliverables": [
+        "forecast_lab/splits/",
+        "tests/forecast_v2/test_splits.py",
+        "runs/forecast-v2/synthetic_lab/smoke_split/"
+      ],
+      "implementation_steps": [
+        "Use whole unique time groups; chronological dev/inner/final, manifest hashes.",
+        "Known availability eligibility and purge; unknown K availability heuristic gap only.",
+        "Final retrospective exposure label and no tuning after freeze."
+      ],
+      "acceptance_criteria": [
+        "Tests time overlap, irregular groups, empty folds, late labels and split reproducibility.",
+        "No final label read by fit or feature pipeline."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "5"
+    },
+    {
+      "id": "T04",
+      "priority": "P0",
+      "gate": "G1",
+      "title": "Fold-local preprocess and leakage regression",
+      "depends_on": [
+        "T02",
+        "T03"
+      ],
+      "deliverables": [
+        "forecast_lab/features/",
+        "tests/forecast_v2/leakage/"
+      ],
+      "implementation_steps": [
+        "Train-only median/vocab/scaler, separate clipping fit, strict feature order and dtype.",
+        "As-of lag/rolling public/synthetic only; K row-local.",
+        "Future perturbation, validation target perturbation, prefix checks and leaky negative controls."
+      ],
+      "acceptance_criteria": [
+        "Intentional leaky controls fail; valid pipeline passes.",
+        "Transform artifacts hashed, no refit on validation, label availability and weights checked."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "6"
+    },
+    {
+      "id": "T05",
+      "priority": "P0",
+      "gate": "G2",
+      "title": "Model adapters and scoring",
+      "depends_on": [
+        "T03",
+        "T04"
+      ],
+      "deliverables": [
+        "forecast_lab/models/",
+        "forecast_lab/evaluation/",
+        "tests/forecast_v2/test_metrics.py"
+      ],
+      "implementation_steps": [
+        "Implement real CPU zero, weighted mean, Ridge and LightGBM.",
+        "Inner dev early stop; safe actual device classification.",
+        "Float64 weighted SSE/denominator/raw skill/clipped score; public MAE/RMSE.",
+        "Exact ID join, failed fold/undefined metric status."
+      ],
+      "acceptance_criteria": [
+        "Hand example matches independent scalar scorer.",
+        "Actual tiny Ridge and LGBM train/predict; finite predictions, weight handling.",
+        "Model fit excludes forbidden columns and outer labels."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "7-8"
+    },
+    {
+      "id": "T06",
+      "priority": "P0",
+      "gate": "G2",
+      "title": "Run pre-registered synthetic benchmark and conditional real-data pilot",
+      "depends_on": [
+        "T05"
+      ],
+      "deliverables": [
+        "runs/forecast-v2/synthetic_lab/",
+        "docs/forecast-v2/RUN_REGISTRY.jsonl",
+        "docs/forecast-v2/BENCHMARK_REPORT.md"
+      ],
+      "implementation_steps": [
+        "Run E00/E01 development and freeze; evaluate final once with predeclared comparators.",
+        "K legacy diagnostic vs strict fold-local on TRAIN dev only when authorized; no test.",
+        "Public Beijing pilot optional if rights/data/compute available, separate namespace."
+      ],
+      "acceptance_criteria": [
+        "Actual model artifacts and prediction ledgers with identical IDs and exact metrics.",
+        "Missing data lanes explicitly BLOCKED_DATA/RIGHTS; no fake score.",
+        "No claim that synthetic or historical score is new Kaggle result."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "8-11, 15"
+    },
+    {
+      "id": "T07",
+      "priority": "P0",
+      "gate": "G3",
+      "title": "Streaming inference, reproducible release and CV evidence",
+      "depends_on": [
+        "T06"
+      ],
+      "deliverables": [
+        "forecast_lab/inference/",
+        "tests/forecast_v2/test_inference.py",
+        ".github/workflows/forecast-v2.yml",
+        "docs/forecast-v2/CV_EVIDENCE.md"
+      ],
+      "implementation_steps": [
+        "Implement native artifact save/load with schema/hash checks; Parquet iter_batches bounded input.",
+        "E11 same model/data/hardware, measured RSS and throughput, full vs streaming parity.",
+        "CLI smoke, CPU CI configuration, English README/data/model cards, baseline hash verify."
+      ],
+      "acceptance_criteria": [
+        "Actual performance run with parity by ID and measured row counts/RSS; no guaranteed speedup.",
+        "All required P0 software tests pass or report FAIL/PARTIAL.",
+        "CV claims linked to real artifacts and role; no unauthorized push/deploy."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "14-19"
+    },
+    {
+      "id": "T08",
+      "priority": "P1",
+      "gate": "G4",
+      "title": "Expanded ablations and temporal robustness",
+      "depends_on": [
+        "T07"
+      ],
+      "deliverables": [
+        "configs/forecast-v2/synthetic_research.yaml",
+        "runs/forecast-v2/synthetic_lab/",
+        "docs/forecast-v2/ABLATION_REPORT.md"
+      ],
+      "implementation_steps": [
+        "Expand ChronoShiftBench scenarios/seeds as budget allows.",
+        "E02-E07/E09: strict vs diagnostic, missing/clip/meta/time, horizon specialists, recency and CatBoost/XGBoost where available.",
+        "Pre-register dev-only selection; freeze final batch before evaluation."
+      ],
+      "acceptance_criteria": [
+        "Matched comparisons and failure logs; actual model runs only.",
+        "Separate K TRAIN-only track or explicit blocker; no external data transfer."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "7, 10-11"
+    },
+    {
+      "id": "T09",
+      "priority": "P1",
+      "gate": "G4",
+      "title": "Public forecasting benchmarks",
+      "depends_on": [
+        "T07"
+      ],
+      "deliverables": [
+        "configs/forecast-v2/beijing_pm25.yaml",
+        "configs/forecast-v2/electricity.yaml",
+        "docs/forecast-v2/DATA_CARD_BEIJING.md"
+      ],
+      "implementation_steps": [
+        "Authorized UCI Beijing dataset with documented time/availability assumptions; full or declared pilot.",
+        "UCI electricity optional after disk and license gate; Monash optional.",
+        "E08 seasonal naive/Ridge/LGBM; exact rolling-origin split and per lead metrics."
+      ],
+      "acceptance_criteria": [
+        "Rights, source checksum, transform, split hashes and real predictions.",
+        "No financial or competition claims; no merge across namespaces."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "9, 11"
+    },
+    {
+      "id": "T10",
+      "priority": "P1",
+      "gate": "G4",
+      "title": "Drift, paired analysis and full-scale profiling",
+      "depends_on": [
+        "T08"
+      ],
+      "deliverables": [
+        "docs/forecast-v2/DRIFT_REPORT.md",
+        "runs/forecast-v2/synthetic_lab/"
+      ],
+      "implementation_steps": [
+        "PSI/missingness/residual time slices with dev-fit bins, support counts; paired temporal block bootstrap when enough groups.",
+        "E11 synthetic 1.45M-row scale workload under approved resource caps.",
+        "Compare exact artifact and inputs across batch sizes and repeats."
+      ],
+      "acceptance_criteria": [
+        "Report uncertainty limitations, actual row count and peak RSS/throughput/parity; no cherry-pick.",
+        "No claim streaming training if only inference streamed."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "8, 12, 14"
+    },
+    {
+      "id": "T11",
+      "priority": "P2",
+      "gate": "G5",
+      "title": "Chronological uncertainty and quantile calibration",
+      "depends_on": [
+        "T08"
+      ],
+      "deliverables": [
+        "forecast_lab/diagnostics/",
+        "docs/forecast-v2/UNCERTAINTY_REPORT.md"
+      ],
+      "implementation_steps": [
+        "Known availability synthetic/public only; quantile models and held-out chronological calibration.",
+        "Coverage, width, pinball, crossing, delayed feedback assumptions; optional adaptive method."
+      ],
+      "acceptance_criteria": [
+        "Real metrics with correct denominators and no future residual updates.",
+        "No blanket conformal guarantee under time dependence."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "12"
+    },
+    {
+      "id": "T12",
+      "priority": "P2",
+      "gate": "G5",
+      "title": "Optional genuine temporal neural baseline",
+      "depends_on": [
+        "T08"
+      ],
+      "deliverables": [
+        "forecast_lab/models/",
+        "docs/forecast-v2/SEQUENCE_MODEL_REPORT.md"
+      ],
+      "implementation_steps": [
+        "TCN or PatchTST only on public/synthetic true sequence; valid lag/window and label availability.",
+        "Same eligible IDs and matched budget vs Ridge/LGBM; actual CPU/T4 capability probe."
+      ],
+      "acceptance_criteria": [
+        "No feature-axis-as-time or external pretraining K.",
+        "Measure real performance/resources, report negative result or NOT_RUN."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "13"
+    },
+    {
+      "id": "T13",
+      "priority": "P2",
+      "gate": "G5",
+      "title": "Final research synthesis and documentation",
+      "depends_on": [
+        "T07",
+        "T08",
+        "T10"
+      ],
+      "deliverables": [
+        "docs/forecast-v2/BENCHMARK_REPORT.md",
+        "docs/forecast-v2/CV_EVIDENCE.md",
+        "docs/forecast-v2/DECISIONS.md"
+      ],
+      "implementation_steps": [
+        "Review all completed tracks and optional T09/T11/T12 if run; verify artifacts and historical hashes.",
+        "Report limitations, negative results, exposure, verified CV claims, future work."
+      ],
+      "acceptance_criteria": [
+        "No unsupported claims, all blockers retained, no unauthorized publication.",
+        "Do not wait for optional tasks not selected."
+      ],
+      "status": "PLANNED",
+      "spec_sections": "15, 17-20"
+    }
+  ]
+}
