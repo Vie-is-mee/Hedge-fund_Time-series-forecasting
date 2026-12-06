@@ -243,8 +243,17 @@ class WeightedRidgeAdapter(BaseModelAdapter):
         if alpha <= 0.0:
             raise ModelFitError(f"Ridge alpha must be > 0, got {alpha}")
 
+        # RT-07 fix: normalize sample weights to mean 1.0 by default so L2 alpha is
+        # invariant to arbitrary positive rescaling of sample weights (e.g. w ~ 1e7).
+        normalize_weights = bool(self.params.get("normalize_weights", True))
+        if normalize_weights:
+            mean_w = float(np.mean(w64))
+            w_fit = w64 / mean_w if mean_w > 0.0 else w64
+        else:
+            w_fit = w64
+
         est = Ridge(alpha=alpha, fit_intercept=True, solver="lsqr", tol=1e-6, max_iter=1000, random_state=self.seed)
-        est.fit(X_mat, y64, sample_weight=w64)
+        est.fit(X_mat, y64, sample_weight=w_fit)
 
         self.coef_ = np.asarray(est.coef_, dtype=np.float64).ravel()
         self.intercept_ = float(est.intercept_)

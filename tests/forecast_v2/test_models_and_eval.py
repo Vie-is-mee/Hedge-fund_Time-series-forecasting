@@ -234,3 +234,22 @@ def test_outer_val_label_perturbation_cannot_alter_dev_predictions_and_lockbox_r
     pq.write_table(lbl_orig.set_column(1, "y", pa.array(y_tamp, type=pa.float64())), d_clean / "labels.parquet")
     with pytest.raises(Exception, match="modified after validation/freeze"):
         evaluate_final_once(tmp_path / "frozen", tmp_path / "final_tampered", exposure_registry_path=tmp_path / "fresh_exp.jsonl")
+
+
+def test_rt07_ridge_sample_weight_scale_invariance() -> None:
+    """RT-07: Scaling training sample_weight by 1e7 must NOT wipe out Ridge L2 regularization."""
+    rng = np.random.default_rng(7)
+    X = rng.normal(0.0, 1.0, size=(300, 10))
+    # Collinear noisy features where unregularized OLS differs materially from Ridge(alpha=50)
+    X[:, 1] = X[:, 0] + rng.normal(0.0, 0.01, size=300)
+    y = 0.2 * X[:, 0] + rng.normal(0.0, 1.5, size=300)
+    w_unit = rng.uniform(0.5, 2.0, size=300)
+    w_huge = w_unit * 1e7
+
+    m_unit = WeightedRidgeAdapter(params={"alpha": 50.0}, seed=42).fit(X, y, w_unit)
+    m_huge = WeightedRidgeAdapter(params={"alpha": 50.0}, seed=42).fit(X, y, w_huge)
+    np.testing.assert_allclose(m_unit.predict(X), m_huge.predict(X), rtol=1e-5, atol=1e-6)
+
+    # Verify raw unnormalized mode WOULD diverge on 1e7 weights (negative control for the bug)
+    m_unnorm = WeightedRidgeAdapter(params={"alpha": 50.0, "normalize_weights": False}, seed=42).fit(X, y, w_huge)
+    assert float(np.max(np.abs(m_unit.predict(X) - m_unnorm.predict(X)))) > 1e-2

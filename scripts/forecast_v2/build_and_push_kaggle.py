@@ -1,7 +1,11 @@
-"""Build and push 5 strictly namespace-isolated Forecast V2 Kaggle kernels across 5 accounts (excluding account_vi).
+"""Build and push strictly namespace-isolated Forecast V2 Kaggle kernels.
 
 Safety & rule guarantees:
-- Explicitly excludes `account_vi` under all circumstances.
+- By default (`build`/`push`/`status`/`pull`), `account_vi` is strictly excluded.
+- Explicit `*-k1-account-vi` subcommands are reserved ONLY for `k1_kaggle_train_only`
+  (KAGGLE_TRAIN_ONLY retrospective train.parquet-only research) per explicit owner
+  authorization on 2026-12-06, with `enable_internet: false`, `is_private: true`,
+  zero test reads, and zero submission outputs.
 - Embeds the exact locally-tested `forecast_lab/` package as an in-memory base64 zip inside each kernel
   so `enable_internet: false` works seamlessly without code drift.
 - Never prints or logs Kaggle API keys/tokens.
@@ -84,6 +88,30 @@ KERNEL_SPECS: list[dict[str, Any]] = [
     },
 ]
 
+# Owner-authorized (2026-12-06) KAGGLE_TRAIN_ONLY retrospective kernels on competition account_vi (barakuga).
+K1_ACCOUNT_VI_SPEC: dict[str, Any] = {
+    "key": "k1_kaggle_train_only",
+    "account_dir": "account_vi",
+    "username": "barakuga",
+    "slug": "forecast-v2-k1-kaggle-train-only-retrospective",
+    "title": "Forecast V2 K1 Kaggle Train Only Retrospective",
+    "runner": "k1_kaggle_train_only.py",
+    "enable_gpu": False,
+    "enable_internet": False,
+    "competition_sources": ["ts-forecasting"],
+}
+K1C_ACCOUNT_VI_SPEC: dict[str, Any] = {
+    "key": "k1c_kaggle_ridge_fix_and_audit",
+    "account_dir": "account_vi",
+    "username": "barakuga",
+    "slug": "forecast-v2-k1c-ridge-scale-and-cat-audit",
+    "title": "Forecast V2 K1C Ridge Scale and Cat Audit",
+    "runner": "k1c_kaggle_ridge_fix_and_audit.py",
+    "enable_gpu": False,
+    "enable_internet": False,
+    "competition_sources": ["ts-forecasting"],
+}
+
 
 def _pack_forecast_lab_b64() -> str:
     buf = io.BytesIO()
@@ -116,9 +144,9 @@ _os.environ["PYTHONPATH"] = str(_PKG_DIR) + _os.pathsep + _os.environ.get("PYTHO
     return "from __future__ import annotations\n" + header + "\n".join(cleaned_lines) + "\n"
 
 
-def _account_env(account_dir: str) -> dict[str, str]:
-    if account_dir.lower() == "account_vi":
-        raise RuntimeError("SECURITY GUARD: account_vi is strictly excluded!")
+def _account_env(account_dir: str, *, allow_account_vi_for_k1: bool = False) -> dict[str, str]:
+    if account_dir.lower() == "account_vi" and not allow_account_vi_for_k1:
+        raise RuntimeError("SECURITY GUARD: account_vi requires explicit K1 owner-authorized flag!")
     cfg_dir = KAGGLE_ACCOUNTS_ROOT / account_dir
     if not (cfg_dir / "kaggle.json").exists():
         raise FileNotFoundError(f"kaggle.json missing under {cfg_dir}")
@@ -131,13 +159,16 @@ def _account_env(account_dir: str) -> dict[str, str]:
     return env
 
 
-def build_all() -> list[dict[str, Any]]:
+def _build_specs(specs: list[dict[str, Any]], *, allow_account_vi_for_k1: bool = False) -> list[dict[str, Any]]:
     pkg_b64 = _pack_forecast_lab_b64()
     print(f"Packed forecast_lab package: {len(pkg_b64):,} base64 chars", flush=True)
     built = []
-    for spec in KERNEL_SPECS:
+    for spec in specs:
         if spec["account_dir"].lower() == "account_vi":
-            raise RuntimeError("Refusing to build for excluded account_vi!")
+            if not (allow_account_vi_for_k1 and spec["key"] in {"k1_kaggle_train_only", "k1c_kaggle_ridge_fix_and_audit"}):
+                raise RuntimeError("Refusing to build for account_vi outside authorized k1_kaggle_train_only!")
+            if spec["enable_internet"]:
+                raise RuntimeError("SECURITY GUARD: K1 KAGGLE_TRAIN_ONLY must have enable_internet=False!")
         sdir = STAGING_ROOT / spec["key"]
         sdir.mkdir(parents=True, exist_ok=True)
 
@@ -168,12 +199,21 @@ def build_all() -> list[dict[str, Any]]:
     return built
 
 
-def push_all(built: list[dict[str, Any]], only_keys: set[str] | None = None) -> list[dict[str, Any]]:
+def build_all() -> list[dict[str, Any]]:
+    return _build_specs(KERNEL_SPECS, allow_account_vi_for_k1=False)
+
+
+def push_all(
+    built: list[dict[str, Any]],
+    only_keys: set[str] | None = None,
+    *,
+    allow_account_vi_for_k1: bool = False,
+) -> list[dict[str, Any]]:
     results = []
     for item in built:
         if only_keys and item["key"] not in only_keys:
             continue
-        env = _account_env(item["account_dir"])
+        env = _account_env(item["account_dir"], allow_account_vi_for_k1=allow_account_vi_for_k1)
         sdir = Path(item["staging_dir"])
         # Rule: cd into build dir and push with -p .
         r = subprocess.run(
@@ -192,13 +232,18 @@ def push_all(built: list[dict[str, Any]], only_keys: set[str] | None = None) -> 
     return results
 
 
-def status_all(only_keys: set[str] | None = None) -> list[dict[str, Any]]:
+def status_all(
+    only_keys: set[str] | None = None,
+    *,
+    specs: list[dict[str, Any]] | None = None,
+    allow_account_vi_for_k1: bool = False,
+) -> list[dict[str, Any]]:
     rows = []
-    for spec in KERNEL_SPECS:
+    for spec in (specs if specs is not None else KERNEL_SPECS):
         if only_keys and spec["key"] not in only_keys:
             continue
         ref = f"{spec['username']}/{spec['slug']}"
-        env = _account_env(spec["account_dir"])
+        env = _account_env(spec["account_dir"], allow_account_vi_for_k1=allow_account_vi_for_k1)
         r = subprocess.run(
             [KAGGLE_EXE, "kernels", "status", ref],
             env=env,
@@ -213,18 +258,23 @@ def status_all(only_keys: set[str] | None = None) -> list[dict[str, Any]]:
     return rows
 
 
-def pull_outputs(only_keys: set[str] | None = None) -> None:
+def pull_outputs(
+    only_keys: set[str] | None = None,
+    *,
+    specs: list[dict[str, Any]] | None = None,
+    allow_account_vi_for_k1: bool = False,
+) -> None:
     out_root = REPO_ROOT / "runs" / "forecast-v2" / "kaggle_outputs"
     out_root.mkdir(parents=True, exist_ok=True)
-    for spec in KERNEL_SPECS:
+    for spec in (specs if specs is not None else KERNEL_SPECS):
         if only_keys and spec["key"] not in only_keys:
             continue
         ref = f"{spec['username']}/{spec['slug']}"
-        env = _account_env(spec["account_dir"])
+        env = _account_env(spec["account_dir"], allow_account_vi_for_k1=allow_account_vi_for_k1)
         dest = out_root / spec["key"]
         dest.mkdir(parents=True, exist_ok=True)
         r = subprocess.run(
-            [KAGGLE_EXE, "kernels", "output", ref, "-p", str(dest)],
+            [KAGGLE_EXE, "kernels", "output", ref, "-p", str(dest), "--force"],
             env=env,
             capture_output=True,
             text=True,
@@ -246,5 +296,19 @@ if __name__ == "__main__":
         status_all(keys)
     elif action == "pull":
         pull_outputs(keys)
+    elif action == "push-k1-account-vi":
+        built = _build_specs([K1_ACCOUNT_VI_SPEC], allow_account_vi_for_k1=True)
+        push_all(built, allow_account_vi_for_k1=True)
+    elif action == "status-k1-account-vi":
+        status_all(specs=[K1_ACCOUNT_VI_SPEC], allow_account_vi_for_k1=True)
+    elif action == "pull-k1-account-vi":
+        pull_outputs(specs=[K1_ACCOUNT_VI_SPEC], allow_account_vi_for_k1=True)
+    elif action == "push-k1c-account-vi":
+        built = _build_specs([K1C_ACCOUNT_VI_SPEC], allow_account_vi_for_k1=True)
+        push_all(built, allow_account_vi_for_k1=True)
+    elif action == "status-k1c-account-vi":
+        status_all(specs=[K1C_ACCOUNT_VI_SPEC], allow_account_vi_for_k1=True)
+    elif action == "pull-k1c-account-vi":
+        pull_outputs(specs=[K1C_ACCOUNT_VI_SPEC], allow_account_vi_for_k1=True)
     else:
         raise SystemExit(f"Unknown action: {action}")

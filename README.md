@@ -138,9 +138,13 @@ This was a competition solution, not a production trading system. The repository
    - Cryptographically hashed (SHA-256) native artifacts (`model.txt`, `preprocessor.json`, `clip_policy.json`, `ridge_weights.npz`) with path-traversal protection.
    - True bounded-memory streaming via `pyarrow.parquet.ParquetFile.iter_batches`, incremental `ParquetWriter`, and on-disk SQLite (`PRIMARY KEY`) global unique-ID validation.
 
-### Verified P0–P2 Results (Local CPU + 5 Isolated Kaggle CPU / Tesla T4 GPU Tracks)
+### Verified P0–P2 & Retrospective `KAGGLE_TRAIN_ONLY` Results (Local CPU + 6 Isolated Kaggle CPU / Tesla T4 GPU Tracks)
 
-- **Automated Test Suite:** 48/48 tests pass (`python -m pytest tests/forecast_v2 -v`), covering float64 metrics vs independent scalar oracle, schema/rights guards, group-time splits/purging, leakage negative controls, real CPU Ridge/LightGBM/CatBoost/XGBoost fits, delayed-feedback ACI causality, causal TCN/PatchTST windows, and streaming inference parity.
+- **Automated Test Suite:** 49/49 tests pass (`python -m pytest tests/forecast_v2 -v`), covering float64 metrics vs independent scalar oracle, schema/rights guards, group-time splits/purging, leakage negative controls, weight-scale-invariant Ridge (`RT-07`), real CPU Ridge/LightGBM/CatBoost/XGBoost fits, delayed-feedback ACI causality, causal TCN/PatchTST windows, and streaming inference parity.
+- **Retrospective Competition `train.parquet` Audit (`KAGGLE_TRAIN_ONLY`, `K1` + `K1C`, `5,337,414` rows × `86` features `feature_a..feature_ch`, offline, zero `test.parquet` access, zero submissions):**
+  - **Single-variable `E02` legacy CV optimism decomposition (DEV ONLY, `2.31M` val rows):** Outer-validation early stopping (`+0.00476` `raw_skill` / `+0.0244` clipped) accounted for **81%** of total `+0.00586` (+80.4% relative) legacy CV inflation, **14× larger** than full-dev median/vocab/clip leakage (`+0.00034`).
+  - **Strict V2 ablations (`E03–E07`):** Pooled fold-local `F0` LightGBM (`+0.00729`, `rounds=31`) outperformed native missing (`+0.00433`), missing indicators (`+0.00336`), recency decay (`+0.00384`), dropping metadata (`-0.00095`), and horizon specialists (`-0.00712`); legacy P0.1/P99.9 clipping was inactive (`0.0%` clipped).
+  - **Retrospective lockbox (`916,660` rows, `ts [3061, 3601]`, explicitly `RETROSPECTIVE_HISTORICALLY_EXPOSED` — incomparable to historical private LB `0.1748`):** Frozen `F0` achieved `raw_skill = +0.01533` (`clipped = 0.12382`), beating `RT-07` weight-normalized `Ridge` (`+0.00013`) in `1,000 / 1,000` moving-block bootstrap replicates (`95% CI [+0.0050, +0.0256]`) while cleanly routing `76.9%` unseen rolling `sub_code` cohorts to `UNK_CODE`. See [KAGGLE_TRAIN_ONLY_REPORT.md](docs/forecast-v2/KAGGLE_TRAIN_ONLY_REPORT.md).
 - **ChronoShiftBench Ablations (`SYNTHETIC_LAB`, `T08`, 8 scenarios × 3 seeds × 14 variants = 336 lockbox evals):**
   - Quantified `+0.026` to `+0.036` dev optimism from legacy global-dev preprocessing + outer-val early stopping (`E02_SYNTH_DIAGNOSTIC`).
   - Confirmed `RQ3`: exponential recency weighting (`lgbm_recency_hl25`, `+0.139`) beats expanding `lgbm_median` (`+0.116`) under `GRADUAL_DRIFT`, while degrading `STATIONARY` (`+0.032 -> -0.059`) and `RECURRING` (`+0.024 -> -0.107`).
@@ -155,7 +159,6 @@ This was a competition solution, not a production trading system. The repository
 - **Chronological Uncertainty (`T11`) & Tesla T4 GPU Sequence Baselines (`T12`):**
   - Delayed-feedback ACI (`gamma=0.03`) recovers 90% interval coverage under `ABRUPT_DRIFT` from `74.2%` (raw/static conformal) to **`85.7%`** (-23.6% Winkler Interval Score).
   - On Tesla T4 GPU over strictly causal `L=48` windows (exact matched IDs), regularized `LightGBM` (`+0.200` to `+0.202`) outperformed both `CausalDilatedTCN` (`+0.082` to `+0.171`) and `PatchTSTEncoder` (`-0.086` to `+0.050`) — documented honestly as a negative deep-sequence result.
-- **Explicit Blocker:** `KAGGLE_TRAIN_ONLY` remains `BLOCKED_RIGHTS / BLOCKED_DATA` (no local `train.parquet`; tested non-excluded Kaggle account lacked `ts-forecasting` rules acceptance; zero `test` access or submission generation).
 
 ### Forecast V2 Quickstart (Offline CPU Synthetic, Zero Network)
 

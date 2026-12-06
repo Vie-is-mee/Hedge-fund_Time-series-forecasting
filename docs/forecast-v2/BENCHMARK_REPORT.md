@@ -1,13 +1,12 @@
 # Benchmark Report — Hedge-Fund Time-Series Forecasting V2
 
-- **Report Date:** 2026-12-05
+- **Report Date:** 2026-12-06
 - **Repository Revision:** Branch `research/temporal-ml-v2` (based on immutable V1 baseline commit `d3f3618ac1bfd25f8678ecf331e120df3c2fcc00`)
-- **Active Evaluated Namespace:** `SYNTHETIC_LAB` (`ChronoShiftBench`, `chronoshift-v1`)
-- **Blocked / Conditional Namespaces:**
-  - `KAGGLE_TRAIN_ONLY`: `BLOCKED_DATA` (no local authorized `train.parquet`; zero test access; zero submissions generated)
-  - `PUBLIC_FORECAST (beijing_pm25)`: `NOT_RUN (OPT_IN_OFFLINE_DEFAULT)` (adapter & rights gate verified offline via self-authored fixture)
-  - `GPU / CUDA`: `BLOCKED_RESOURCE` (no NVIDIA GPU on host; Windows LightGBM 4.6.0 lacks `-DUSE_CUDA=1`)
-- **Hardware & Runtime:** Intel Core i5-1135G7 (4 physical cores / 8 logical threads, capped at `threads <= 4`), 7.68 GiB total RAM, Windows 10/11, Python 3.11.8, `numpy==2.1.3`, `pyarrow==26.0.1`, `lightgbm==4.6.0`, `scikit-learn==1.6.1`, `psutil==7.2.2`.
+- **Evaluated Namespaces (Strictly Isolated):**
+  - `SYNTHETIC_LAB` (`ChronoShiftBench`, `chronoshift-v1`, local CPU + Kaggle CPU + Tesla T4 GPU)
+  - `PUBLIC_FORECAST` (UCI Beijing PM2.5 + UCI Electricity 2011–2014, Kaggle CPU, CC BY 4.0)
+  - `KAGGLE_TRAIN_ONLY` (Owner-authorized `ts-forecasting` `train.parquet` ONLY — `RETROSPECTIVE_HISTORICALLY_EXPOSED`, zero `test.parquet` access, zero submissions, offline Kaggle CPU)
+- **Hardware & Runtime:** Local Windows 10/11 CPU (i5-1135G7, 7.68 GiB RAM, Python 3.11.8) + 6 isolated Kaggle Linux runtimes (30 GB RAM CPU × 5 + NVIDIA Tesla T4 GPU × 1, `lightgbm 4.6.0`).
 
 > **Explicit Non-Claims:** Every experimental score below was measured on deterministic synthetic data (`SYNTHETIC_LAB`) to validate temporal leakage isolation, model robustness under controlled shifts, and bounded-memory streaming inference. These results do **not** measure real financial market predictability, do **not** claim improvement over historical Kaggle Team TIU private leaderboard score (`0.1748`, rank 7/982), and are **not** investment or trading advice.
 
@@ -17,12 +16,12 @@
 
 | Exp ID | Namespace | Engine / Data Kind | Status | Artifact Digest (`sha256[:16]`) |
 |---|---|---|---|---|
-| `E00` | `SYNTHETIC_LAB` | `UNIT + LEAKAGE_REGRESSION + ORACLE` | `PASS` | 44 pytest tests passing (all negative controls caught) |
+| `E00` | `SYNTHETIC_LAB` | `UNIT + LEAKAGE_REGRESSION + ORACLE` | `PASS` | 49 pytest tests passing (including `RT-07` Ridge weight invariance + all leaky controls caught) |
 | `E01_SMOKE` | `SYNTHETIC_LAB` | `REAL_MODEL + RULE_BASELINE` | `PASS` | `be6b0f837215117a` (`smoke_final/metrics.json`) |
 | `E01_RESEARCH` (4 scenarios) | `SYNTHETIC_LAB` | `REAL_MODEL + RULE_BASELINE` | `PASS` | `a8866c46345df932`, `7dd7a0f02b12f2b0`, `96423b70c093e589`, `3abb801802c73ff5` |
 | `E02_SYNTH_DIAGNOSTIC` | `SYNTHETIC_LAB` | `LEGACY_DIAGNOSTIC (DEV ONLY)` | `PASS` | Measured across all 5 dev splits (no lockbox access) |
-| `E02_KAGGLE` | `KAGGLE_TRAIN_ONLY` | `NOT_RUN` | `BLOCKED_DATA` | No authorized local `train.parquet` |
-| `E08_PUBLIC` | `PUBLIC_FORECAST` | `NOT_RUN` | `NOT_RUN` | Offline default; adapter tested with self-authored fixture |
+| `E02_KAGGLE` (`K1` + `K1C`) | `KAGGLE_TRAIN_ONLY` | `REAL_MODEL + LEGACY_DIAGNOSTIC (RETROSPECTIVE)` | `PASS` | `99357b1d2cade6f0` (`K1`), `72d6b4328b692b94` (`K1C` `RT-07` fix) |
+| `E08_PUBLIC` (`K3` + `K1B`) | `PUBLIC_FORECAST` | `REAL_MODEL + RULE_BASELINE` | `PASS` | `25dfc5b87642afcd` (Beijing), `adb07e62afa18123` (Electricity) |
 | `E11_PERF_50K` | `SYNTHETIC_LAB` | `SYNTHETIC_SCALE (14 num + 3 cat)` | `PASS` | `4495e04bd18048ba` (`smoke_perf/performance.json`) |
 | `E11_PERF_100K_86F` | `SYNTHETIC_LAB` | `SYNTHETIC_SCALE (86 num + 3 cat)` | `PASS` | `e95e93a22ccbce21` (`perf_100k/performance.json`) |
 | `E11_STRESS_200K_86F` | `SYNTHETIC_LAB` | `SYNTHETIC_SCALE (86 num + 3 cat)` | `PARTIAL (FULL OOM, STREAM PASS)` | `eeb38b31dd40c0bd` (`perf_200k_streaming_only.json`) |
@@ -136,13 +135,16 @@ Following completion of P0 (`T00–T07`) locally on CPU, P1 and P2 experiments w
 | `T10` (`E11_1.45M` + PSI) | `SYNTHETIC_LAB` | CPU 30 GB (`trichh/forecast-v2-k4-t10-1p45m-and-t11-uncertainty` v2) | **`1,450,000` rows × `86` float32 features (3 fresh repeats, Linux `VmHWM`):** `streaming (batch=16384)` cuts Peak RSS from **`1,754.8 MB -> 389.8 MB` (-77.8% / 4.50×)** with **`0.0` max-abs error** (`21.09 s` vs `19.16 s`). `batch=65536`: `500.6 MB` (-71.5%). | [DRIFT_REPORT.md](DRIFT_REPORT.md) (`1f8931a1f274e83a`) |
 | `T11` (`E10` / `RQ5`) | `SYNTHETIC_LAB` | CPU 30 GB (`trichh/forecast-v2-k4-t10-1p45m-and-t11-uncertainty` v2) | **90% Quantile / Split-Conformal / Delayed-Feedback ACI:** Static split-conformal restores stationary coverage (`83.8% -> 90.3%`) but collapses to `74.2%` (`IS=30.06`) on `ABRUPT_DRIFT`; delayed-feedback ACI (`gamma=0.03`) recovers to **`85.7%`** and cuts Winkler Interval Score **-23.6%** (`30.06 -> 22.96`). | [UNCERTAINTY_REPORT.md](UNCERTAINTY_REPORT.md) (`1f8931a1f274e83a`) |
 | `T12` (`E12` T4 GPU) | `SYNTHETIC_LAB` | **NVIDIA Tesla T4** (`nguyenminhtric/forecast-v2-k5-t12-sequence-tcn-patchtst-gpu` v2) | **Honest Negative Result on Matched Valid-Window IDs (`L=48`, 2 seeds):** Regularized `LightGBM` (`+0.200` to `+0.202`) & `Ridge` (`+0.139` to `+0.205`) consistently outperform both `CausalDilatedTCN` (`+0.082` to `+0.171`, `54.5k` params) and `PatchTSTEncoder` (`-0.086` to `+0.050`, `79.7k` params; strictly negative block-bootstrap 95% CIs vs LGBM). | [SEQUENCE_MODEL_REPORT.md](SEQUENCE_MODEL_REPORT.md) (`9701530217cbe6b9`) |
-| `E02_KAGGLE` | `KAGGLE_TRAIN_ONLY` | `BLOCKED_RIGHTS` | Tested non-`account_vi` account (`account_khiem`) had not accepted `ts-forecasting` competition rules; `account_vi` excluded per user instruction. Never bypassed; zero `test` access. | [DATA_ACCESS.md](DATA_ACCESS.md) |
+| `E02_KAGGLE` (`K1` + `K1C`) | `KAGGLE_TRAIN_ONLY` (`RETROSPECTIVE_HISTORICALLY_EXPOSED`) | CPU 30 GB offline (`barakuga/forecast-v2-k1-kaggle-train-only-retrospective` & `k1c`) | **`5,337,414` rows × `86` features (`train.parquet` ONLY, zero `test` access):** Single-variable `E02` proved outer-val early stopping caused **81% (`+0.00476`)** of total `+0.00586` (+80.4% relative) legacy CV optimism vs `+0.00034` from full-dev prep/clip. Strict pooled `F0` LightGBM won dev (`+0.00729`, `rounds=31`) over all `E03–E07` ablations (`no_meta` collapsed to `-0.00095`, `horizon_specialists` `-0.00712`, `recency_hl50` `+0.00384`, `native_missing` `+0.00433`). On the `916,660`-row retrospective lockbox, `F0` achieved `raw_skill=+0.01533` (`clipped=0.12382`), beating `RT-07` weight-normalized `Ridge` (`+0.00013`) in `1,000 / 1,000` moving-block bootstrap replicates (`95% CI [+0.0050, +0.0256]`) despite `76.9%` unseen `sub_code` churn. | [KAGGLE_TRAIN_ONLY_REPORT.md](KAGGLE_TRAIN_ONLY_REPORT.md) (`99357b1d2cade6f0`, `72d6b4328b692b94`) |
+
+![K1 E02 Leakage Decomposition & Dev Ablations](figures/k1_kaggle_e02_leakage_and_ablations.png)
+![K1 Retrospective Lockbox Horizons & Category Churn](figures/k1_kaggle_lockbox_horizons_and_churn.png)
 
 ---
 
 ## 5. Residual Risks & Explicit Non-Claims
 
-- **Blocked Track:** `KAGGLE_TRAIN_ONLY` remains `BLOCKED_RIGHTS / BLOCKED_DATA` unless the owner supplies authorized local `train.parquet` via `HF_DATA_DIR` or runs `k1_kaggle_train_only.py` on an authorized account.
-- **No Domain Transfer Claim:** Public environmental/energy results (`Beijing PM2.5`, `UCI Electricity`) and synthetic `ChronoShiftBench` results do not establish financial market alpha or improve upon Team TIU's historical private leaderboard score (`0.1748`).
+- **Retrospective Exposure Caveat (`KAGGLE_TRAIN_ONLY`):** All `K1`/`K1C` experiments ran strictly on owner-authorized `train.parquet` with `enable_internet: false`, zero `test.parquet` access, and zero submission generation. Because `train.parquet` was historically exposed during Team TIU's prior competition work, the `ts [3061, 3601]` lockbox is explicitly classified `RETROSPECTIVE_HISTORICALLY_EXPOSED` and is **not** comparable to Team TIU's private leaderboard score (`0.1748`).
+- **No Domain Transfer or Financial Alpha Claim:** Public environmental/energy results (`Beijing PM2.5`, `UCI Electricity`), synthetic `ChronoShiftBench` results, and retrospective `train.parquet` diagnostics do not establish financial market alpha or trading advice.
 - **Inference-Only Streaming:** Bounded Parquet streaming applies to inference; training remains in-memory on eligible fold partitions.
 
